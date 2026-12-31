@@ -1,9 +1,4 @@
 exclude:
   - README.md
-  - cloudflare.js
-  - cloudflare.test.js
-  - package.json
-  - server.js
-  - worker.js
-  - wrangler.worker.jsonc
+  - database.rules.json
   - data

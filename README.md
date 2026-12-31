@@ -1,35 +1,25 @@
 # ☦ Prayer requests
 
-GitHub Pages serves index.html at https://prayers.yashaz.org. A Cloudflare Worker handles only /api/requests on that hostname. It reads and updates requests.txt in a private R2 bucket. Visitors can read the list publicly. No prayer data or passwords belong in Git.
+[prayers.yashaz.org](https://prayers.yashaz.org) runs on GitHub Pages. Firebase Realtime Database stores requests under /requests. Firebase Authentication verifies the moderator. No Worker, R2 bucket, build command or DNS change is needed.
 
-## GitHub Pages
+## One-time setup
 
-1. In repository Settings → Pages, select Deploy from a branch, main, / (root). Confirm the custom domain is prayers.yashaz.org.
-2. In Cloudflare DNS for yashaz.org, set a CNAME named prayers targeting Yasha-rus.github.io. For initial GitHub verification use DNS only. Wait for GitHub's certificate and enable Enforce HTTPS.
-3. Enable the Cloudflare proxy on this record for the Worker route. Use Full (strict) with the valid GitHub origin certificate. Do not cache /api/requests.
+1. Open the [Firebase console](https://console.firebase.google.com/). Create a dedicated project on Spark. Analytics is optional.
+2. Open Build → Realtime Database → Create Database. Choose a location and start in locked mode. Use Realtime Database, not Firestore.
+3. In Authentication → Sign-in method, enable Email/Password and save. In Authentication → Users, click Add user. Create your moderator account with an email and a unique password. Copy its User UID.
+4. Open [database.rules.json](database.rules.json) and copy the entire JSON into Realtime Database → Rules. In the console editor, replace BOTH occurrences of REPLACE_WITH_ADMIN_UID with that UID, keeping the quotes. Click Publish. This replaces the rules for the whole database. Use a dedicated project. The file in GitHub is a template and is not deployed automatically.
+5. In Project overview, click the web icon (</>) or use Project settings → General → Your apps → Add app → Web. Register the app without Firebase Hosting. Choose Config and copy the public firebaseConfig object, including databaseURL. If databaseURL is missing, copy the exact URL above the Realtime Database data tree.
+6. [Edit firebase-config.js](https://github.com/Yasha-rus/Prayer-Requests/edit/main/firebase-config.js) and replace the empty values with the matching web app settings. Keep the export and the name firebaseConfig. Commit to main. This public file must never contain passwords, service account keys or private keys.
+7. Leave GitHub Pages on main, / (root), with prayers.yashaz.org as the custom domain. Once the Pages build finishes, reload the site.
 
-## Cloudflare Worker
+## Check the setup
 
-1. Create a private R2 bucket named prayer-requests. The first post creates requests.txt. To migrate an existing file, upload it at the bucket root before opening submissions.
-2. Connect this repository to Cloudflare Workers Builds, name the Worker prayer-requests and use main. Leave the build command empty. Set the deploy command to `npx wrangler deploy --config wrangler.worker.jsonc`. The configuration includes the route and PRAYERS bucket binding. No Cloudflare Pages project is needed.
-3. In Worker settings add ADMIN_PASSWORD as a secret and deploy the change. Use a unique password. Only enter it on the HTTPS custom domain.
-4. Open https://prayers.yashaz.org/api/requests. An empty list returns []. If GitHub returns a 404, check the proxied DNS record and Worker route. Post a temporary request on the home page, refresh and remove it through Moderate.
+Open two tabs. Submit a temporary request in one and watch it appear in the other. Click Moderate → Delete and enter the moderator email and password. The site uses an in-memory login for that action and signs out afterward. Clear entire list deletes all entries, including those added while the confirmation window is open.
 
-The app reads the full list every 15 seconds while the tab is visible outside moderation mode. Rate limiting is per Worker instance. Run `node --test` for a simulated bucket test.
+If the page says the list is not connected, check the published firebase-config.js for apiKey and databaseURL. If reads or writes fail, check the Rules tab in the same database. If deletion fails, verify that both UID values match Authentication → Users.
 
-## Local Node.js version
+## Privacy and limits
 
-Local mode writes to disk independently of Cloudflare. Cloudflare deployments use R2 instead.
+All requests are immediately public. Visitors may create text entries of up to 500 characters. The rules prevent editing existing requests and reserve deletion for the configured UID. They do not rate-limit submissions. Monitor Firebase usage for spam. The site subscribes to the full list. Deleted requests may remain in copies saved by visitors.
 
-Run from this folder with Node.js 22 or newer. No packages or database required.
-
-In Windows PowerShell, set a unique password locally and start the server.
-
-```powershell
-$env:ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Admin password' -AsSecureString)).Password
-node server.js
-```
-
-Open http://127.0.0.1:3000. Anyone can post and read. Click Moderate, choose Delete or Clear entire list, then enter the password. Without ADMIN_PASSWORD, moderation is disabled.
-
-The server creates data/requests.txt automatically. Each line is a request, oldest first on disk and newest first on screen. The page refreshes after posting and every 15 seconds outside moderation mode. Stop the server before editing the file by hand. Keep the file and password out of Git.
+[Firebase web setup](https://firebase.google.com/docs/database/web/start) · [Password authentication](https://firebase.google.com/docs/auth/web/password-auth) · [Database rules](https://firebase.google.com/docs/database/security)

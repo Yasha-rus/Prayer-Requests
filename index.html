@@ -47,108 +47,32 @@ dialog { color: black; background: white; border: 1px solid; width: min(80%, 360
 </form>
 <div role="status" id="status"></div>
 <header><h2>Prayer list</h2><button disabled id="manage" aria-expanded="false">Moderate</button></header>
-<ul id="list"></ul><p id="empty">Loading…</p>
+<ul id="list"></ul><p id="empty">Connecting to the prayer list…</p>
 <button id="wipe" hidden>Clear entire list</button>
 </main>
 <dialog id="confirm" aria-labelledby="question">
 <form id="moderation">
 <strong id="question"></strong><p id="preview"></p>
+<label for="email">Admin email</label>
+<input id="email" type="email" required autocomplete="username" autofocus>
 <label for="password">Admin password</label>
-<input id="password" type="password" required autofocus autocomplete="current-password">
+<input id="password" type="password" required autocomplete="current-password">
 <p id="error" role="alert"></p>
 <footer><button type="button" id="cancel">Cancel</button><button id="approve">Delete</button></footer>
 </form>
 </dialog>
-<script>
-const $=id=>document.getElementById(id)
-let rows=[], editing=false, target, version=0
-async function api(body){
-  const response=await fetch('/api/requests',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
-  if(!response.headers.get('content-type')?.includes('application/json'))
-    throw Error('The prayer list is temporarily unavailable.')
-  const data=await response.json()
-  if(!response.ok) throw Error(data.error||'Please try again.')
-  return data
-}
-function render(){
-  $('list').replaceChildren()
-  $('empty').textContent=rows.length?'':'No requests yet.'
-  $('wipe').hidden=!editing||!rows.length
-  for(const row of rows){
-    const li=document.createElement('li')
-    li.textContent=row.text
-    if(editing){
-      const button=document.createElement('button')
-      button.textContent='Delete'
-      button.onclick=()=>ask(row)
-      li.append(button)
+<script type="module">
+  import {firebaseConfig} from './firebase-config.js'
+  const message = document.getElementById('empty')
+  if (!firebaseConfig.apiKey || !firebaseConfig.databaseURL) {
+    message.textContent = 'The prayer list is not connected yet.'
+  } else {
+    try {
+      const {start} = await import('./prayers.js')
+      start(firebaseConfig)
+    } catch {
+      message.textContent = 'Could not connect to the prayer list. Please reload the page.'
     }
-    $('list').append(li)
   }
-}
-async function refresh(){
-  const current=++version
-  try{
-    const data=await api()
-    if(current!==version)return
-    if(!Array.isArray(data))throw Error()
-    $('manage').disabled=false
-    if(!$('request').readOnly)$('post').querySelector('button').disabled=false
-    rows=data
-    render()
-    if($('status').textContent==='Unable to refresh the list.')$('status').textContent=''
-  }catch{
-    if(current!==version)return
-    $('empty').textContent=''
-    $('status').textContent='Unable to refresh the list.'
-    $('post').querySelector('button').disabled=true
-    $('manage').disabled=!editing
-  }
-}
-$('post').onsubmit=async e=>{
-  e.preventDefault()
-  const button=e.currentTarget.querySelector('button')
-  button.disabled=true
-  const input=$('request')
-  input.readOnly=true
-  try{
-    await api({action:'add',text:input.value})
-    input.value=''
-    $('status').textContent='Request added.'
-    await refresh()
-  }catch(err){$('status').textContent=err.message}
-  finally{button.disabled=false;input.readOnly=false}
-}
-$('manage').onclick=()=>{
-  editing=!editing
-  $('manage').textContent=editing?'Done':'Moderate'
-  $('manage').setAttribute('aria-expanded',editing)
-  render()
-  if(!editing)refresh()
-}
-function ask(row){
-  target=row
-  $('question').textContent=row?'Delete this request?':'Delete every request?'
-  $('preview').textContent=row?row.text:'This will also remove any new requests. This cannot be undone.'
-  $('approve').textContent=row?'Delete':'Clear all'
-  $('error').textContent=''
-  $('confirm').showModal()
-}
-$('wipe').onclick=()=>ask(null)
-$('cancel').onclick=()=>$('confirm').close()
-$('confirm').onclose=()=>$('password').value=''
-$('moderation').onsubmit=async e=>{
-  e.preventDefault()
-  $('approve').disabled=true
-  try{
-    await api({action:target?'delete':'clear',id:target?.id,password:$('password').value})
-    $('confirm').close()
-    $('status').textContent=target?'Request removed.':'List cleared.'
-    await refresh()
-  }catch(err){$('error').textContent=err.message}
-  finally{$('password').value='';$('approve').disabled=false}
-}
-refresh()
-setInterval(()=>{if(!editing&&!document.hidden)refresh()},15000)
 </script>
 </html>
