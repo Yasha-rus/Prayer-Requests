@@ -4,40 +4,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Prayer requests</title>
+<script>
+  try {
+    if (localStorage.getItem('prayer-theme') === 'dark') {
+      document.documentElement.classList.add('dark')
+    }
+  } catch {}
+</script>
 <style>
+:root { color-scheme: light; --paper: white; --ink: black; --field: white; }
+:root.dark { color-scheme: dark; --paper: #141414; --ink: #eee; --field: #202020; }
+.heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
+.theme { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; cursor: pointer; }
+#dark-mode { margin: 0; cursor: pointer; }
 body {
   margin: 24px;
   max-width: 40rem;
-  color: black;
-  background: white;
+  color: var(--ink);
+  background: var(--paper);
   font: 16px/1.45 Arial, sans-serif;
 }
 h1 { font-size: 26px; margin: 0; }
 h2 { font-size: 20px; margin: 0; }
 p { margin: 6px 0 20px; }
-button, textarea, input { font: inherit; color: black; }
+button, textarea, input:not([type="checkbox"]) { font: inherit; color: var(--ink); }
 button { padding: 2px 10px; cursor: pointer; }
-textarea, input {
+textarea, input:not([type="checkbox"]) {
   box-sizing: border-box;
   display: block;
   width: 100%;
-  background: white;
+  background: var(--field);
   padding: 6px;
   margin: 4px 0 10px;
   resize: vertical;
 }
 small { display: block; font-size: 14px; }
 header, footer { display: flex; align-items: center; justify-content: space-between; }
-header { border-top: 1px solid black; margin-top: 24px; padding-top: 14px; }
+header { border-top: 1px solid currentColor; margin-top: 24px; padding-top: 14px; }
 ul { padding-left: 22px; }
 li { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 li button { margin-left: 10px; font-size: 14px; }
-dialog { color: black; background: white; border: 1px solid; width: min(80%, 360px); overflow-wrap: anywhere; }
+dialog { color: var(--ink); background: var(--paper); border: 1px solid; width: min(80%, 360px); overflow-wrap: anywhere; }
 #status:not(:empty) { margin-top: 12px; }
 @media (max-width: 480px) { body { margin: 16px; } }
 </style>
 <main>
-<h1>☦ Prayer requests</h1>
+<div class="heading">
+  <h1>☦ Prayer requests</h1>
+  <label class="theme"><input type="checkbox" id="dark-mode"> Dark mode</label>
+</div>
+<script>
+  const toggle = document.getElementById('dark-mode')
+  toggle.checked = document.documentElement.classList.contains('dark')
+  toggle.addEventListener('change', () => {
+    document.documentElement.classList.toggle('dark', toggle.checked)
+    try { localStorage.setItem('prayer-theme', toggle.checked ? 'dark' : 'light') } catch {}
+  })
+</script>
 <p>“Pray for one another.” (James 5:16)</p>
 <form id="post">
 <label for="request">Your prayer request</label>
