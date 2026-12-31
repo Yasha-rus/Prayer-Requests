@@ -1,7 +1,8 @@
 {
   "name": "prayer-requests",
   "main": "worker.js",
+  "workers_dev": false,
+  "routes": [{ "pattern": "prayers.yashaz.org/api/requests", "zone_name": "yashaz.org" }],
   "compatibility_date": "2025-09-01",
-  "assets": { "directory": "./public", "binding": "ASSETS" },
   "r2_buckets": [{ "binding": "PRAYERS", "bucket_name": "prayer-requests" }]
 }

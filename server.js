@@ -71,7 +71,7 @@ const api = handler({
 createServer(async(req,res)=>{
   if (req.url==='/') {
     res.setHeader('Content-Type','text/html; charset=utf-8')
-    return res.end(readFileSync('public/index.html'))
+    return res.end(readFileSync('index.html'))
   }
   if (req.url!=='/api/requests') {res.writeHead(404);return res.end()}
   if (req.method==='POST') {

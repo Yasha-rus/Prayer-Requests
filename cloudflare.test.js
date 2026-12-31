@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {onRequest} from './functions/api/requests.js'
 import worker from './worker.js'
 
-test('Pages and Workers share one file and protect moderation', async () => {
+test('GitHub Pages API uses one file and protects moderation', async () => {
   let file, version = 0
   const env = {
     ADMIN_PASSWORD: crypto.randomUUID(),
@@ -25,9 +24,9 @@ test('Pages and Workers share one file and protect moderation', async () => {
     }
   }
   const url = 'https://example.org/api/requests'
-  const post = body => onRequest({env, request: new Request(url, {
+  const post = body => worker.fetch(new Request(url, {
     method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
-  })})
+  }), env)
   const list = async () => (await worker.fetch(new Request(url), env)).json()
   assert.deepEqual(await list(), [])
   const results = await Promise.all(['Anna', 'John\nPaul'].map(text => post({action:'add', text})))

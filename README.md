@@ -1,25 +1,21 @@
 # ☦ Prayer requests
 
-## Cloudflare
+GitHub Pages serves index.html at https://prayers.yashaz.org. A Cloudflare Worker handles only /api/requests on that hostname. It reads and updates requests.txt in a private R2 bucket. Visitors can read the list publicly. No prayer data or passwords belong in Git.
 
-Create a private R2 bucket named `prayer-requests`. The first submission creates `requests.txt` automatically. To migrate existing requests, upload the UTF-8 file with that name to the bucket root before accepting submissions. Use a separate bucket for previews.
+## GitHub Pages
 
-Choose one deployment method. Both serve the same form and API. Only the public folder should be served as static files.
+1. In repository Settings → Pages, select Deploy from a branch, main, / (root). Confirm the custom domain is prayers.yashaz.org.
+2. In Cloudflare DNS for yashaz.org, set a CNAME named prayers targeting Yasha-rus.github.io. For initial GitHub verification use DNS only. Wait for GitHub's certificate and enable Enforce HTTPS.
+3. Enable the Cloudflare proxy on this record for the Worker route. Use Full (strict) with the valid GitHub origin certificate. Do not cache /api/requests.
 
-### Pages
+## Cloudflare Worker
 
-1. Connect this GitHub repository to Pages. Use the main branch, no framework, no build command and `public` as the output directory. Leave the root at the repository root so Pages discovers `functions/api/requests.js`.
-2. In the Pages project settings, add an R2 bucket binding named `PRAYERS` pointing to the bucket.
-3. Under Variables and Secrets, add `ADMIN_PASSWORD` as an encrypted production secret with a unique password. Redeploy after changing bindings or secrets.
+1. Create a private R2 bucket named prayer-requests. The first post creates requests.txt. To migrate an existing file, upload it at the bucket root before opening submissions.
+2. Connect this repository to Cloudflare Workers Builds, name the Worker prayer-requests and use main. Leave the build command empty. Set the deploy command to `npx wrangler deploy --config wrangler.worker.jsonc`. The configuration includes the route and PRAYERS bucket binding. No Cloudflare Pages project is needed.
+3. In Worker settings add ADMIN_PASSWORD as a secret and deploy the change. Use a unique password. Only enter it on the HTTPS custom domain.
+4. Open https://prayers.yashaz.org/api/requests. An empty list returns []. If GitHub returns a 404, check the proxied DNS record and Worker route. Post a temporary request on the home page, refresh and remove it through Moderate.
 
-### Workers
-
-1. Connect the repo to Workers Builds with the Worker name `prayer-requests`. Leave the build command empty. Set the deploy command to `npx wrangler deploy --config wrangler.worker.jsonc`. If using a different Worker or bucket name, update the config to match.
-2. Set `ADMIN_PASSWORD` as a secret in the Worker settings and deploy the change. The R2 binding is defined in the config.
-
-### Verify
-
-Post a temporary request, refresh and remove it through Moderate. The list is publicly readable through the site even though the bucket is private. The password belongs only in Cloudflare. The built-in rate limit is per runtime instance. For a busy site configure rate limiting on POST /api/requests. This small community list reads the whole file on each refresh.
+The app reads the full list every 15 seconds while the tab is visible outside moderation mode. Rate limiting is per Worker instance. Run `node --test` for a simulated bucket test.
 
 ## Local Node.js version
 

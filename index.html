@@ -43,10 +43,10 @@ dialog { color: black; background: white; border: 1px solid; width: min(80%, 360
 <label for="request">Your prayer request</label>
 <small id="notice">This list is public. Please leave out private details.</small>
 <textarea id="request" rows="4" required maxlength="500" aria-describedby="notice"></textarea>
-<button>Submit request</button>
+<button disabled>Submit request</button>
 </form>
 <div role="status" id="status"></div>
-<header><h2>Prayer list</h2><button id="manage" aria-expanded="false">Moderate</button></header>
+<header><h2>Prayer list</h2><button disabled id="manage" aria-expanded="false">Moderate</button></header>
 <ul id="list"></ul><p id="empty">Loading…</p>
 <button id="wipe" hidden>Clear entire list</button>
 </main>
@@ -64,6 +64,8 @@ const $=id=>document.getElementById(id)
 let rows=[], editing=false, target, version=0
 async function api(body){
   const response=await fetch('/api/requests',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+  if(!response.headers.get('content-type')?.includes('application/json'))
+    throw Error('The prayer list is temporarily unavailable.')
   const data=await response.json()
   if(!response.ok) throw Error(data.error||'Please try again.')
   return data
@@ -89,10 +91,19 @@ async function refresh(){
   try{
     const data=await api()
     if(current!==version)return
+    if(!Array.isArray(data))throw Error()
+    $('manage').disabled=false
+    if(!$('request').readOnly)$('post').querySelector('button').disabled=false
     rows=data
     render()
     if($('status').textContent==='Unable to refresh the list.')$('status').textContent=''
-  }catch{if(current===version)$('status').textContent='Unable to refresh the list.'}
+  }catch{
+    if(current!==version)return
+    $('empty').textContent=''
+    $('status').textContent='Unable to refresh the list.'
+    $('post').querySelector('button').disabled=true
+    $('manage').disabled=!editing
+  }
 }
 $('post').onsubmit=async e=>{
   e.preventDefault()
