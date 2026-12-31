@@ -62,7 +62,7 @@ dialog { color: black; background: white; border: 1px solid; width: min(80%, 360
 </form>
 </dialog>
 <script type="module">
-  import {firebaseConfig} from './firebase-config.js'
+  import {firebaseConfig} from './firebase-config.js?v=ebc077d6'
   const message = document.getElementById('empty')
   if (!firebaseConfig.apiKey || !firebaseConfig.databaseURL) {
     message.textContent = 'The prayer list is not connected yet.'
