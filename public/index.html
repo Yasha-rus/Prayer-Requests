@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Prayer requests</title>
+<style>
+body {
+  margin: 24px;
+  max-width: 40rem;
+  color: black;
+  background: white;
+  font: 16px/1.45 Arial, sans-serif;
+}
+h1 { font-size: 26px; margin: 0; }
+h2 { font-size: 20px; margin: 0; }
+p { margin: 6px 0 20px; }
+button, textarea, input { font: inherit; color: black; }
+button { padding: 2px 10px; cursor: pointer; }
+textarea, input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  background: white;
+  padding: 6px;
+  margin: 4px 0 10px;
+  resize: vertical;
+}
+small { display: block; font-size: 14px; }
+header, footer { display: flex; align-items: center; justify-content: space-between; }
+header { border-top: 1px solid black; margin-top: 24px; padding-top: 14px; }
+ul { padding-left: 22px; }
+li { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+li button { margin-left: 10px; font-size: 14px; }
+dialog { color: black; background: white; border: 1px solid; width: min(80%, 360px); overflow-wrap: anywhere; }
+#status:not(:empty) { margin-top: 12px; }
+@media (max-width: 480px) { body { margin: 16px; } }
+</style>
+<main>
+<h1>☦ Prayer requests</h1>
+<p>“Pray for one another.” (James 5:16)</p>
+<form id="post">
+<label for="request">Your prayer request</label>
+<small id="notice">This list is public. Please leave out private details.</small>
+<textarea id="request" rows="4" required maxlength="500" aria-describedby="notice"></textarea>
+<button>Submit request</button>
+</form>
+<div role="status" id="status"></div>
+<header><h2>Prayer list</h2><button id="manage" aria-expanded="false">Moderate</button></header>
+<ul id="list"></ul><p id="empty">Loading…</p>
+<button id="wipe" hidden>Clear entire list</button>
+</main>
+<dialog id="confirm" aria-labelledby="question">
+<form id="moderation">
+<strong id="question"></strong><p id="preview"></p>
+<label for="password">Admin password</label>
+<input id="password" type="password" required autofocus autocomplete="current-password">
+<p id="error" role="alert"></p>
+<footer><button type="button" id="cancel">Cancel</button><button id="approve">Delete</button></footer>
+</form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id)
+let rows=[], editing=false, target, version=0
+async function api(body){
+  const response=await fetch('/api/requests',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+  const data=await response.json()
+  if(!response.ok) throw Error(data.error||'Please try again.')
+  return data
+}
+function render(){
+  $('list').replaceChildren()
+  $('empty').textContent=rows.length?'':'No requests yet.'
+  $('wipe').hidden=!editing||!rows.length
+  for(const row of rows){
+    const li=document.createElement('li')
+    li.textContent=row.text
+    if(editing){
+      const button=document.createElement('button')
+      button.textContent='Delete'
+      button.onclick=()=>ask(row)
+      li.append(button)
+    }
+    $('list').append(li)
+  }
+}
+async function refresh(){
+  const current=++version
+  try{
+    const data=await api()
+    if(current!==version)return
+    rows=data
+    render()
+    if($('status').textContent==='Unable to refresh the list.')$('status').textContent=''
+  }catch{if(current===version)$('status').textContent='Unable to refresh the list.'}
+}
+$('post').onsubmit=async e=>{
+  e.preventDefault()
+  const button=e.currentTarget.querySelector('button')
+  button.disabled=true
+  const input=$('request')
+  input.readOnly=true
+  try{
+    await api({action:'add',text:input.value})
+    input.value=''
+    $('status').textContent='Request added.'
+    await refresh()
+  }catch(err){$('status').textContent=err.message}
+  finally{button.disabled=false;input.readOnly=false}
+}
+$('manage').onclick=()=>{
+  editing=!editing
+  $('manage').textContent=editing?'Done':'Moderate'
+  $('manage').setAttribute('aria-expanded',editing)
+  render()
+  if(!editing)refresh()
+}
+function ask(row){
+  target=row
+  $('question').textContent=row?'Delete this request?':'Delete every request?'
+  $('preview').textContent=row?row.text:'This will also remove any new requests. This cannot be undone.'
+  $('approve').textContent=row?'Delete':'Clear all'
+  $('error').textContent=''
+  $('confirm').showModal()
+}
+$('wipe').onclick=()=>ask(null)
+$('cancel').onclick=()=>$('confirm').close()
+$('confirm').onclose=()=>$('password').value=''
+$('moderation').onsubmit=async e=>{
+  e.preventDefault()
+  $('approve').disabled=true
+  try{
+    await api({action:target?'delete':'clear',id:target?.id,password:$('password').value})
+    $('confirm').close()
+    $('status').textContent=target?'Request removed.':'List cleared.'
+    await refresh()
+  }catch(err){$('error').textContent=err.message}
+  finally{$('password').value='';$('approve').disabled=false}
+}
+refresh()
+setInterval(()=>{if(!editing&&!document.hidden)refresh()},15000)
+</script>
+</html>
